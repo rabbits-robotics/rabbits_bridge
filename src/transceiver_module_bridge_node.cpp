@@ -52,19 +52,14 @@ int TransceiverModuleBridge::OpenSerialPort(const std::string & device, int baud
   struct termios conf_tio;
   tcgetattr(fd1, &conf_tio);
 
+  // 生モード。ICANON / ECHO だけでなく ISIG も切る: 残っていると 0x03（^C）などのバイトを
+  // tty が食って入力バッファも捨てるので、マウス移動量が 3 のフレームが消える
+  cfmakeraw(&conf_tio);
   cfsetispeed(&conf_tio, speed);
   cfsetospeed(&conf_tio, speed);
-
-  conf_tio.c_cflag &= ~PARENB;         // パリティなし
-  conf_tio.c_cflag &= ~CSTOPB;         // ストップビット1
-  conf_tio.c_cflag &= ~CSIZE;
-  conf_tio.c_cflag |= CS8;             // データビット8
-  conf_tio.c_cflag |= CLOCAL | CREAD;  // ローカル接続・受信有効
+  conf_tio.c_cflag |= CLOCAL | CREAD;  // ローカル接続・受信有効（8N1 は cfmakeraw が設定）
   conf_tio.c_cflag &= ~CRTSCTS;        // ハードウェアフロー制御なし
-
-  conf_tio.c_iflag = IGNPAR;           // パリティエラー無視
-
-  conf_tio.c_lflag &= ~(ECHO | ICANON);
+  conf_tio.c_iflag |= IGNPAR;          // パリティエラー無視
 
   tcflush(fd1, TCIOFLUSH);
   tcsetattr(fd1, TCSANOW, &conf_tio);

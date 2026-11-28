@@ -97,3 +97,33 @@ TEST_F(TransceiverBridgeTest, PublishesRobotDataReadFromDevice)
   EXPECT_EQ(got->max_heat, 90);
   EXPECT_EQ(got->current_heat, 0);
 }
+
+// ペイロードに端末の特殊文字（^C 0x03、^Z 0x1A）が入っていても落とさない。
+// ISIG が残っていると tty の行規範がこのバイトを食って入力バッファも捨てる。
+TEST_F(TransceiverBridgeTest, PassesTerminalControlBytesInPayload)
+{
+  auto node = Make(slave_path_, 115200);
+  ASSERT_TRUE(rclcpp::ok());
+  rabbits_msgs::msg::GameDataInput::SharedPtr got;
+  auto sub = node->create_subscription<rabbits_msgs::msg::GameDataInput>(
+    "game_data_input", 10,
+    [&got](rabbits_msgs::msg::GameDataInput::SharedPtr msg) {got = msg;});
+
+  // DataInput: mouse_delta_x = 3 (0x0003), mouse_delta_y = 26 (0x001A)
+  uint8_t frame[7 + 9] = {0xAE, 0x00, 0x09, 0x00, 0x00,
+    0x03, 0x00, 0x1A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+  frame[4] = TransceiverModuleBridge::CalculateCRC8(frame, 4);
+  const uint16_t crc16 = TransceiverModuleBridge::CalculateCRC16(frame, 14);
+  frame[14] = crc16 & 0xFF;
+  frame[15] = crc16 >> 8;
+  ASSERT_EQ(write(master_, frame, sizeof(frame)), static_cast<ssize_t>(sizeof(frame)));
+
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
+  while (!got && std::chrono::steady_clock::now() < deadline) {
+    rclcpp::spin_some(node);
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  ASSERT_TRUE(got);
+  EXPECT_EQ(got->mouse_delta_x, 3);
+  EXPECT_EQ(got->mouse_delta_y, 26);
+}
