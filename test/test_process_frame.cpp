@@ -85,6 +85,8 @@ TEST(ProcessFrameDataTest, InputKeyboard2)
   EXPECT_TRUE(out.key_g);
 }
 
+// ビット割り当てはルールブック v1.0 付録の struct DataInput（バイト 7: H, Shift, Z, X, C, V, B, Ctrl /
+// バイト 8: Alt, Space, Enter）。2026-11-29 に実機でも Ctrl = バイト 7 の 0x80、Enter = バイト 8 の 0x04 を確認
 TEST(ProcessFrameDataTest, InputKeyboard3)
 {
   uint8_t data[9] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x7F, 0x00};
@@ -96,16 +98,36 @@ TEST(ProcessFrameDataTest, InputKeyboard3)
   EXPECT_TRUE(out.key_c);
   EXPECT_TRUE(out.key_v);
   EXPECT_TRUE(out.key_b);
+  EXPECT_FALSE(out.key_ctrl);
+}
+
+TEST(ProcessFrameDataTest, InputKeyboard3Ctrl)
+{
+  uint8_t data[9] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x00};
+  auto out = ProcessInput(data, 9);
+  EXPECT_TRUE(out.key_ctrl);
+  EXPECT_FALSE(out.key_b);
+  EXPECT_FALSE(out.key_alt);
 }
 
 TEST(ProcessFrameDataTest, InputKeyboard4)
 {
-  uint8_t data[9] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0F};
+  uint8_t data[9] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07};
   auto out = ProcessInput(data, 9);
-  EXPECT_TRUE(out.key_ctrl);
   EXPECT_TRUE(out.key_alt);
   EXPECT_TRUE(out.key_space);
   EXPECT_TRUE(out.key_enter);
+  EXPECT_FALSE(out.key_ctrl);
+}
+
+TEST(ProcessFrameDataTest, InputKeyboard4EnterOnly)
+{
+  // 実機で Enter を押したときのバイト 8
+  uint8_t data[9] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04};
+  auto out = ProcessInput(data, 9);
+  EXPECT_TRUE(out.key_enter);
+  EXPECT_FALSE(out.key_space);
+  EXPECT_FALSE(out.key_alt);
 }
 
 TEST(ProcessFrameDataTest, InputResetsControlLostCounter)

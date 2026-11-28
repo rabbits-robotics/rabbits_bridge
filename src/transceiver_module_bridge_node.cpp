@@ -255,11 +255,12 @@ void TransceiverModuleBridge::ProcessFrameData(
     game_data_input.key_c = input->keyboard3 & 0x10;
     game_data_input.key_v = input->keyboard3 & 0x20;
     game_data_input.key_b = input->keyboard3 & 0x40;
+    game_data_input.key_ctrl = input->keyboard3 & 0x80;
     // キーボード - バイト4 (Ctrl, Alt, Space, Enter)
-    game_data_input.key_ctrl = input->keyboard4 & 0x01;
-    game_data_input.key_alt = input->keyboard4 & 0x02;
-    game_data_input.key_space = input->keyboard4 & 0x04;
-    game_data_input.key_enter = input->keyboard4 & 0x08;
+    // バイト 8 は Alt / Space / Enter の 3 ビット（ルールブック v1.0 付録。Ctrl はバイト 7 の最上位）
+    game_data_input.key_alt = input->keyboard4 & 0x01;
+    game_data_input.key_space = input->keyboard4 & 0x02;
+    game_data_input.key_enter = input->keyboard4 & 0x04;
 
     control_lost_counter = 0;  // 通信正常
   } else if (command_type == 0x01 && data_length == 11) {
