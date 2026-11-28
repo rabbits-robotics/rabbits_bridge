@@ -89,6 +89,11 @@ if(BUILD_TESTING)
   ament_add_gtest(test_process_frame test/test_process_frame.cpp)
   target_link_libraries(test_process_frame transceiver_module_bridge_lib)
 
+  ament_add_gtest(test_transceiver_bridge test/test_transceiver_bridge.cpp)
+  target_link_libraries(test_transceiver_bridge transceiver_module_bridge_lib)
+
+  ament_add_gtest(test_serial_baud test/test_serial_baud.cpp)
+
   ament_add_gtest(test_stm32_bridge test/test_stm32_bridge.cpp)
   target_link_libraries(test_stm32_bridge stm32_bridge_lib)
   target_include_directories(stm32_bridge_lib PUBLIC include)

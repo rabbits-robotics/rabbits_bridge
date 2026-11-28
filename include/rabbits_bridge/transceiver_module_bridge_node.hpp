@@ -1,10 +1,11 @@
+// transceiver_module_bridge: ゲームモジュール（トランシーバーモジュール）の UART フレームを受けて配信する。
+//   パラメータ: device（既定 /dev/ttyUSB0。gamma の Pi 5 は GPIO14/15 の /dev/ttyAMA0）、baud（既定 115200）
+//   出力: game_data_input (rabbits_msgs/GameDataInput。キー・マウス。途絶で全部離した扱いに戻す),
+//         game_data_robot (rabbits_msgs/GameDataRobot。HP・熱量)
 #ifndef RABBITS_BRIDGE__TRANSCEIVER_MODULE_BRIDGE_NODE_HPP_
 #define RABBITS_BRIDGE__TRANSCEIVER_MODULE_BRIDGE_NODE_HPP_
 
-#include <fcntl.h>
-#include <termios.h>
-#include <unistd.h>
-
+#include <cstdint>
 #include <string>
 
 #include <rclcpp/rclcpp.hpp>
@@ -19,7 +20,8 @@ public:
   static constexpr double CB_RATE = 100.0;  // Hz
   static constexpr double CONTROL_LOST_TIMEOUT = 0.5;  // s
 
-  TransceiverModuleBridge();
+  explicit TransceiverModuleBridge(const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
+  ~TransceiverModuleBridge();
 
   static uint8_t CalculateCRC8(const uint8_t * data, size_t length);
   static uint16_t CalculateCRC16(const uint8_t * data, size_t length);
@@ -36,11 +38,10 @@ public:
     bool & input_updated, bool & robot_updated);
 
 private:
-  int OpenSerialPort(const std::string & device_name);
+  int OpenSerialPort(const std::string & device, int baud);
   void TimerCB();
   static void DropOneByte(uint8_t * buffer, int & buffer_index);
 
-  std::string device_name_;
   int fd1_ = -1;
 
   rclcpp::TimerBase::SharedPtr timer_;

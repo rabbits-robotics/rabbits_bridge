@@ -1,15 +1,23 @@
 #include "rabbits_bridge/transceiver_module_bridge_node.hpp"
 
+#include <fcntl.h>
+#include <termios.h>
+#include <unistd.h>
+
 #include <functional>
 
-TransceiverModuleBridge::TransceiverModuleBridge()
-: Node("transceiver_module_bridge_node"), buffer_index_(0), control_lost_counter_(0)
+#include "rabbits_bridge/serial_baud.hpp"
+
+TransceiverModuleBridge::TransceiverModuleBridge(const rclcpp::NodeOptions & options)
+: Node("transceiver_module_bridge_node", options), buffer_index_(0), control_lost_counter_(0)
 {
-  device_name_ = "/dev/ttyUSB0";
-  fd1_ = OpenSerialPort(device_name_);
+  const auto device = this->declare_parameter<std::string>("device", "/dev/ttyUSB0");
+  const auto baud = static_cast<int>(this->declare_parameter<int64_t>("baud", 115200));
+  fd1_ = OpenSerialPort(device, baud);
   if (fd1_ < 0) {
-    RCLCPP_ERROR(this->get_logger(), "Serial Failed: could not open %s", device_name_.c_str());
+    RCLCPP_ERROR(this->get_logger(), "could not open %s", device.c_str());
     rclcpp::shutdown();
+    return;
   }
 
   game_data_input_pub_ =
@@ -21,17 +29,31 @@ TransceiverModuleBridge::TransceiverModuleBridge()
     std::bind(&TransceiverModuleBridge::TimerCB, this));
 }
 
-int TransceiverModuleBridge::OpenSerialPort(const std::string & device_name)
+TransceiverModuleBridge::~TransceiverModuleBridge()
 {
-  int fd1 = open(device_name.c_str(), O_RDWR | O_NOCTTY);
+  if (fd1_ >= 0) {
+    close(fd1_);
+  }
+}
+
+int TransceiverModuleBridge::OpenSerialPort(const std::string & device, int baud)
+{
+  const speed_t speed = rabbits_bridge::ToSpeed(baud);
+  if (speed == 0) {
+    RCLCPP_ERROR(this->get_logger(), "unsupported baud rate %d", baud);
+    return -1;
+  }
+  int fd1 = open(device.c_str(), O_RDWR | O_NOCTTY);
+  if (fd1 < 0) {
+    return -1;
+  }
 
   fcntl(fd1, F_SETFL, FNDELAY);
   struct termios conf_tio;
   tcgetattr(fd1, &conf_tio);
 
-  speed_t baudrate = B115200;
-  cfsetispeed(&conf_tio, baudrate);
-  cfsetospeed(&conf_tio, baudrate);
+  cfsetispeed(&conf_tio, speed);
+  cfsetospeed(&conf_tio, speed);
 
   conf_tio.c_cflag &= ~PARENB;         // パリティなし
   conf_tio.c_cflag &= ~CSTOPB;         // ストップビット1

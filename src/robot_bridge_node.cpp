@@ -10,25 +10,9 @@
 
 #include <rabcl_ros2/convert.hpp>
 
+#include "rabbits_bridge/serial_baud.hpp"
+
 namespace proto = rabcl::protocol;
-
-namespace
-{
-
-speed_t ToSpeed(int baud)
-{
-  switch (baud) {
-    case 115200: return B115200;
-    case 230400: return B230400;
-    case 460800: return B460800;
-    case 921600: return B921600;
-    case 1000000: return B1000000;
-    case 2000000: return B2000000;
-    default: return 0;
-  }
-}
-
-}  // namespace
 
 RobotBridge::RobotBridge(const rclcpp::NodeOptions & options)
 : Node("robot_bridge", options)
@@ -79,7 +63,7 @@ void RobotBridge::Init()
 
 int RobotBridge::OpenSerialPort(const std::string & device, int baud)
 {
-  const speed_t speed = ToSpeed(baud);
+  const speed_t speed = rabbits_bridge::ToSpeed(baud);
   if (speed == 0) {
     RCLCPP_ERROR(this->get_logger(), "unsupported baud rate %d", baud);
     return -1;
