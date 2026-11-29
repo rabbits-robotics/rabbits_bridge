@@ -291,7 +291,10 @@ void TransceiverModuleBridge::ProcessFrameData(
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<TransceiverModuleBridge>());
+  auto node = std::make_shared<TransceiverModuleBridge>();
+  if (rclcpp::ok()) {  // デバイスが開けないと構築時に shutdown 済み。spin すると例外で abort する
+    rclcpp::spin(node);
+  }
   rclcpp::shutdown();
   return 0;
 }
