@@ -4,7 +4,7 @@
   <name>rabbits_bridge</name>
   <version>0.0.0</version>
   <description>TODO: Package description</description>
-  <maintainer email="kota0314yama@gmail.com">kota0314</maintainer>
+  <maintainer email="rabbits-robotics@example.com">Rabbits Robotics</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
