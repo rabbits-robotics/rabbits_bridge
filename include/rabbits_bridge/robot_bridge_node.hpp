@@ -1,6 +1,7 @@
 // robot_bridge: rabcl の共通プロトコル（rabcl::protocol）でファームとシリアル通信する汎用ノード。
 // 機体の違いはパラメータ（device / baud / joints / modes）だけ。関節名は URDF と同じにする。
-//   出力: joint_states (sensor_msgs/JointState), motor_commands (sensor_msgs/JointState。MOTOR_COMMAND =
+//   出力: joint_states (sensor_msgs/JointState), motor_status (rabbits_msgs/MotorStatus。温度とエラーコード。
+//         joint_states と同じ時刻、同じ関節の並び), motor_commands (sensor_msgs/JointState。MOTOR_COMMAND =
 //         ファームがモータに出している指令), imu/data (sensor_msgs/Imu),
 //         firmware_reboot (std_msgs/Empty。SYSTEM の uptime が減った = ファーム再起動を検出したとき、
 //         および bridge 起動後に初めて SYSTEM を受けたときに 1 回)
@@ -14,6 +15,7 @@
 
 #include <rclcpp/rclcpp.hpp>
 
+#include <rabbits_msgs/msg/motor_status.hpp>
 #include <rabbits_msgs/msg/reference_command.hpp>
 #include <sensor_msgs/msg/imu.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
@@ -48,6 +50,7 @@ private:
 
   rclcpp::Subscription<rabbits_msgs::msg::ReferenceCommand>::SharedPtr reference_sub_;
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr joint_state_pub_;
+  rclcpp::Publisher<rabbits_msgs::msg::MotorStatus>::SharedPtr motor_status_pub_;
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr motor_command_pub_;
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
   rclcpp::Publisher<std_msgs::msg::Empty>::SharedPtr reboot_pub_;

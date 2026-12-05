@@ -21,6 +21,7 @@
 | 向き | トピック | 型 | 内容 |
 |---|---|---|---|
 | 出力 | `joint_states` | `sensor_msgs/JointState` | モータのフィードバック |
+| 出力 | `motor_status` | `rabbits_msgs/MotorStatus` | モータの温度とエラーコード。`joint_states` と同じ時刻、同じ関節の並び |
 | 出力 | `motor_commands` | `sensor_msgs/JointState` | ファームウェアがモータに出している指令 |
 | 出力 | `imu/data` | `sensor_msgs/Imu` | frame_id は `imu_link` |
 | 出力 | `firmware_reboot` | `std_msgs/Empty` | ファームウェアの再起動を検出したときに 1 回 |

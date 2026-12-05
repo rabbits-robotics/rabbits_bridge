@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <rclcpp/rclcpp.hpp>
+#include <rabbits_msgs/msg/motor_status.hpp>
 #include <rabbits_msgs/msg/reference_command.hpp>
 #include <sensor_msgs/msg/imu.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
@@ -140,6 +141,63 @@ TEST_F(RobotBridgeTest, JointStateFramePublishesJointStates)
   EXPECT_DOUBLE_EQ(received->effort[1], -3.0);
 }
 
+TEST_F(RobotBridgeTest, JointStateFramePublishesMotorStatus)
+{
+  rabbits_msgs::msg::MotorStatus::SharedPtr status;
+  sensor_msgs::msg::JointState::SharedPtr joint_state;
+  auto status_sub = node_->create_subscription<rabbits_msgs::msg::MotorStatus>(
+    "motor_status", 10, [&](rabbits_msgs::msg::MotorStatus::SharedPtr msg) {status = msg;});
+  auto joint_sub = node_->create_subscription<sensor_msgs::msg::JointState>(
+    "joint_states", 10, [&](sensor_msgs::msg::JointState::SharedPtr msg) {joint_state = msg;});
+
+  WriteJointState({{0, 1.0f, 2.0f, 3.0f, 40.0f, 0}, {2, -1.0f, -2.0f, -3.0f, 30.5f, 3}});
+  SpinFor(50);
+
+  ASSERT_NE(status, nullptr);
+  ASSERT_NE(joint_state, nullptr);
+  ASSERT_EQ(status->name.size(), 2u);
+  ASSERT_EQ(status->temperature.size(), 2u);
+  ASSERT_EQ(status->error.size(), 2u);
+  EXPECT_EQ(status->name[0], "j0");
+  EXPECT_EQ(status->name[1], "j2");
+  EXPECT_FLOAT_EQ(status->temperature[0], 40.0f);
+  EXPECT_FLOAT_EQ(status->temperature[1], 30.5f);
+  EXPECT_EQ(status->error[0], 0);
+  EXPECT_EQ(status->error[1], 3);
+  // joint_states と同じ時刻、同じ並び
+  EXPECT_EQ(status->header.stamp, joint_state->header.stamp);
+  EXPECT_EQ(status->name, joint_state->name);
+}
+
+TEST_F(RobotBridgeTest, UnknownJointIdIsSkippedInMotorStatus)
+{
+  rabbits_msgs::msg::MotorStatus::SharedPtr status;
+  auto sub = node_->create_subscription<rabbits_msgs::msg::MotorStatus>(
+    "motor_status", 10, [&](rabbits_msgs::msg::MotorStatus::SharedPtr msg) {status = msg;});
+
+  WriteJointState({{5, 0, 0, 0, 50.0f, 1}, {1, 0, 0, 0, 35.0f, 0}});
+  SpinFor(50);
+
+  ASSERT_NE(status, nullptr);
+  ASSERT_EQ(status->name.size(), 1u);
+  EXPECT_EQ(status->name[0], "j1");
+  ASSERT_EQ(status->temperature.size(), 1u);
+  EXPECT_FLOAT_EQ(status->temperature[0], 35.0f);
+}
+
+TEST_F(RobotBridgeTest, AllUnknownJointIdsPublishNoMotorStatus)
+{
+  int count = 0;
+  auto status_sub = node_->create_subscription<rabbits_msgs::msg::MotorStatus>(
+    "motor_status", 10, [&](rabbits_msgs::msg::MotorStatus::SharedPtr) {count++;});
+  auto joint_sub = node_->create_subscription<sensor_msgs::msg::JointState>(
+    "joint_states", 10, [&](sensor_msgs::msg::JointState::SharedPtr) {count++;});
+
+  WriteJointState({{5, 0, 0, 0, 50.0f, 0}});
+  SpinFor(50);
+  EXPECT_EQ(count, 0);
+}
+
 TEST_F(RobotBridgeTest, MotorCommandFramePublishesMotorCommands)
 {
   sensor_msgs::msg::JointState::SharedPtr received;
@@ -196,6 +254,8 @@ TEST_F(RobotBridgeTest, SystemFrameDoesNotPublishJointOrImu)
     "joint_states", 10, [&](sensor_msgs::msg::JointState::SharedPtr) {count++;});
   auto imu_sub = node_->create_subscription<sensor_msgs::msg::Imu>(
     "imu/data", 10, [&](sensor_msgs::msg::Imu::SharedPtr) {count++;});
+  auto status_sub = node_->create_subscription<rabbits_msgs::msg::MotorStatus>(
+    "motor_status", 10, [&](rabbits_msgs::msg::MotorStatus::SharedPtr) {count++;});
 
   proto::System system = {24.0f, 0, 1000};
   uint8_t buf[proto::MAX_FRAME];

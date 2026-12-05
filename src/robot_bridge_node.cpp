@@ -53,6 +53,8 @@ void RobotBridge::Init()
     "reference_command", 10,
     std::bind(&RobotBridge::ReferenceCallback, this, std::placeholders::_1));
   joint_state_pub_ = this->create_publisher<sensor_msgs::msg::JointState>("joint_states", 10);
+  motor_status_pub_ =
+    this->create_publisher<rabbits_msgs::msg::MotorStatus>("motor_status", 10);
   motor_command_pub_ =
     this->create_publisher<sensor_msgs::msg::JointState>("motor_commands", 10);
   imu_pub_ = this->create_publisher<sensor_msgs::msg::Imu>("imu/data", 10);
@@ -157,6 +159,11 @@ void RobotBridge::OnFrame(proto::Type type, const uint8_t * payload, uint8_t len
         }
         msg.header.stamp = this->now();
         joint_state_pub_->publish(msg);
+        // 温度とエラーコード。joint_states と同じ時刻、同じ関節の並びで出す
+        rabbits_msgs::msg::MotorStatus status;
+        rabcl_ros2::Convert::MotorStatusToMsg(joints, count, joints_, status);
+        status.header.stamp = msg.header.stamp;
+        motor_status_pub_->publish(status);
         break;
       }
     case proto::Type::MOTOR_COMMAND: {
