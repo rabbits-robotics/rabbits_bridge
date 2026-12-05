@@ -4,6 +4,8 @@
 #include <termios.h>
 #include <unistd.h>
 
+#include <cerrno>
+#include <cstring>
 #include <functional>
 
 #include "rabbits_bridge/serial_baud.hpp"
@@ -62,7 +64,13 @@ int TransceiverModuleBridge::OpenSerialPort(const std::string & device, int baud
   conf_tio.c_iflag |= IGNPAR;          // パリティエラー無視
 
   tcflush(fd1, TCIOFLUSH);
-  tcsetattr(fd1, TCSANOW, &conf_tio);
+  if (tcsetattr(fd1, TCSANOW, &conf_tio) != 0) {
+    // 設定できないまま使うと、ボーレートや生モードが違う状態で読み書きしてしまう
+    RCLCPP_ERROR(this->get_logger(), "failed to configure %s: %s", device.c_str(),
+      std::strerror(errno));
+    close(fd1);
+    return -1;
+  }
 
   return fd1;
 }

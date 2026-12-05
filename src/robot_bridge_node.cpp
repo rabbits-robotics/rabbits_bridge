@@ -85,7 +85,13 @@ int RobotBridge::OpenSerialPort(const std::string & device, int baud)
   tio.c_cc[VMIN] = 0;
   tio.c_cc[VTIME] = 0;
   tcflush(fd, TCIOFLUSH);
-  tcsetattr(fd, TCSANOW, &tio);
+  if (tcsetattr(fd, TCSANOW, &tio) != 0) {
+    // 設定できないまま使うと、ボーレートや生モードが違う状態で読み書きしてしまう
+    RCLCPP_ERROR(this->get_logger(), "failed to configure %s: %s", device.c_str(),
+      std::strerror(errno));
+    close(fd);
+    return -1;
+  }
   return fd;
 }
 
